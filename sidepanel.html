@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skill 搜索</title>
+  <!-- 内联 SVG 图标 -->
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f5f7fa;
+      --surface:   #ffffff;
+      --surface-2: #f8f9fa;
+      --border:    #e4e7ed;
+      --accent:    #409eff;
+      --accent-2:  #337ecc;
+      --accent-bg: rgba(64,158,255,.1);
+      --green:     #67c23a;
+      --orange:    #e6a23c;
+      --red:       #f56c6c;
+      --text:      #303133;
+      --text-2:    #606266;
+      --muted:     #909399;
+      --r:         6px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI',
+                   'PingFang SC', 'Microsoft YaHei', sans-serif;
+      font-size: 14px;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* ─── Header ─── */
+    header {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo {
+      width: 32px; height: 32px; flex-shrink: 0;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #409eff, #79bbff);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .logo svg { width: 18px; height: 18px; fill: #fff; }
+    .hd-text  { flex: 1; min-width: 0; }
+    .hd-title { font-size: 15px; font-weight: 600; color: var(--text); }
+    .hd-sub   { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .ext-btn {
+      flex-shrink: 0;
+      color: var(--accent); text-decoration: none;
+      font-size: 13px; padding: 6px 12px;
+      border: 1px solid var(--accent); border-radius: 4px;
+      transition: all .15s;
+      display: flex; align-items: center; gap: 4px;
+      background: transparent;
+    }
+    .ext-btn:hover { 
+      background: var(--accent); 
+      color: #fff; 
+    }
+
+    /* ─── Search ─── */
+    .search-row {
+      flex-shrink: 0;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; gap: 8px;
+    }
+    .inp-wrap { position: relative; flex: 1; }
+    .inp-wrap svg {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      width: 14px; height: 14px; stroke: var(--muted); stroke-width: 2; fill: none; pointer-events: none;
+    }
+    #kw {
+      width: 100%; height: 36px;
+      padding: 0 10px 0 32px;
+      border: 1px solid var(--border); border-radius: var(--r);
+      background: var(--surface); color: var(--text);
+      font-size: 14px; outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    #kw:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(64,158,255,.2);
+    }
+    #kw::placeholder { color: var(--muted); }
+
+    #goBtn {
+      height: 36px; padding: 0 18px;
+      border: none; border-radius: var(--r);
+      background: var(--accent); color: #fff;
+      font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: background .15s, transform .1s;
+      white-space: nowrap;
+    }
+    #goBtn:hover:not(:disabled) { background: var(--accent-2); }
+    #goBtn:active:not(:disabled) { transform: scale(.98); }
+    #goBtn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ─── Status bar ─── */
+    #statusBar {
+      flex-shrink: 0;
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--text-2);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 6px;
+      min-height: 32px;
+      background: var(--surface);
+    }
+    .dot {
+      width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+      background: var(--muted); transition: background .3s;
+    }
+    .dot.loading { background: var(--orange); animation: pulse 1s ease-in-out infinite; }
+    .dot.done    { background: var(--green); }
+    .dot.error   { background: var(--red); }
+    .dot.empty   { background: var(--muted); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ─── Results ─── */
+    #results {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px 16px;
+    }
+    #results::-webkit-scrollbar { width: 6px; }
+    #results::-webkit-scrollbar-thumb { background: #dcdfe6; border-radius: 3px; }
+    #results::-webkit-scrollbar-track { background: transparent; }
+
+    /* ─── Pagination ─── */
+    #pagination {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .page-btn {
+      min-width: 32px;
+      width: auto;
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .page-btn:hover:not(:disabled):not(.active) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .page-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .page-btn.active:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .page-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .page-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+    }
+
+    /* ─── Skill Card ─── */
+    .skill-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      margin-bottom: 10px;
+      overflow: hidden;
+      transition: all .15s;
+    }
+    .skill-card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(64,158,255,.1);
+    }
+
+    /* 卡片主体可点击 */
+    .card-link {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .card-link:hover .card-title {
+      color: var(--accent);
+    }
+    .card-title {
+      cursor: pointer;
+    }
+
+    /* 图标 */
+    .card-icon-wrap {
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .card-icon-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .card-icon-text {
+      font-size: 18px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    /* 卡片内容 */
+    .card-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .card-version {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .card-desc {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-top: 4px;
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 卡片底部 */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+    }
+    .card-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .stat-item svg {
+      width: 14px;
+      height: 14px;
+      stroke: var(--muted);
+      stroke-width: 2;
+      fill: none;
+    }
+
+    /* 下载按钮 */
+    .btn-download {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: #fff;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 4px;
+      text-decoration: none;
+      transition: opacity .15s;
+    }
+    .btn-download:hover {
+      opacity: 0.9;
+    }
+    .btn-download svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+    }
+
+    /* 卡片操作按钮组 */
+    .card-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Helix 安装按钮 */
+    .btn-helix {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: #fff;
+      background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    .btn-helix:hover {
+      opacity: 0.9;
+    }
+    .btn-helix svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+    }
+
+    /* ─── States ─── */
+    .state-box {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px; padding: 40px 20px;
+      text-align: center;
+    }
+    .state-box svg { width: 48px; height: 48px; stroke: var(--border); stroke-width: 1.5; fill: none; }
+    .state-title { font-weight: 500; color: var(--text); font-size: 14px; }
+    .state-sub   { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+    /* ─── Skeleton loader ─── */
+    .skeleton {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      margin-bottom: 10px;
+      padding: 14px 16px;
+      overflow: hidden;
+      position: relative;
+    }
+    .skeleton::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg,transparent 0%,rgba(255,255,255,.5) 50%,transparent 100%);
+      animation: shimmer 1.2s ease-in-out infinite;
+      background-size: 200% 100%;
+    }
+    @keyframes shimmer {
+      0%   { background-position: -200% 0; }
+      100% { background-position:  200% 0; }
+    }
+    .sk-line {
+      height: 12px; border-radius: 3px;
+      background: var(--surface-2);
+      margin-bottom: 8px;
+    }
+    .sk-line.w80 { width: 80%; }
+    .sk-line.w50 { width: 50%; }
+    .sk-line.w90 { width: 90%; }
+
+    /* ─── Modal ─── */
+    #modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    #modal.show {
+      display: flex;
+    }
+    .modal-content {
+      background: var(--surface);
+      border-radius: 12px;
+      width: 90%;
+      max-width: 420px;
+      max-height: 90vh;
+      height: 90vh;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      position: relative;
+      margin: 5vh 5%;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-icon-wrap {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .modal-icon-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .modal-icon-wrap span {
+      font-size: 20px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .modal-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-version {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .modal-close-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .modal-close-btn:hover {
+      background: var(--surface-2);
+    }
+    .modal-close-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: var(--muted);
+      stroke-width: 2;
+    }
+    .modal-homepage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .modal-homepage:hover {
+      background: var(--surface-2);
+    }
+    .modal-homepage svg {
+      width: 18px;
+      height: 18px;
+      stroke: var(--accent);
+      stroke-width: 2;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+    .modal-body {
+      padding: 16px 20px;
+      max-height: calc(90vh - 100px);
+      overflow-y: auto;
+    }
+    .modal-body::-webkit-scrollbar { width: 4px; }
+    .modal-body::-webkit-scrollbar-thumb { background: #dcdfe6; border-radius: 2px; }
+    .modal-body::-webkit-scrollbar-track { background: transparent; }
+    .modal-desc {
+      font-size: 14px;
+      color: var(--text-2);
+      line-height: 1.6;
+      margin: 0 0 16px;
+    }
+    .modal-stats {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .modal-stat-box {
+      flex: 1;
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+    .modal-stat-box svg {
+      width: 20px;
+      height: 20px;
+      stroke: var(--accent);
+      stroke-width: 2;
+      fill: none;
+      margin-bottom: 4px;
+    }
+    .modal-stat-value {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .modal-stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .modal-section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+    .modal-cmd-box {
+      background: #1a1a2e;
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-cmd-text {
+      font-family: 'SF Mono', Monaco, Consolas, monospace;
+      font-size: 13px;
+      color: #a6a6a6;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .modal-cmd-copy {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: #fff;
+      background: rgba(255,255,255,0.1);
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      border: none;
+      flex-shrink: 0;
+    }
+    .modal-cmd-copy:hover {
+      background: rgba(255,255,255,0.15);
+    }
+    .modal-cmd-copy svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+    </div>
+    <div class="hd-text">
+      <div class="hd-title">SkillHub 搜索</div>
+      <div class="hd-sub">Helix 联动 · skillhub.tencent.com</div>
+    </div>
+    <a id="extLink" class="ext-btn" href="https://skillhub.tencent.com" target="_blank">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+      打开
+    </a>
+  </header>
+
+  <div class="search-row">
+    <div class="inp-wrap">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input id="kw" type="text" placeholder="搜索 Skill 名称…" />
+    </div>
+    <button id="goBtn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      搜索
+    </button>
+  </div>
+
+  <div id="statusBar">
+    <span class="dot" id="dot"></span>
+    <span id="statusTxt">等待输入…</span>
+  </div>
+
+  <div id="results">
+    <!-- idle -->
+    <div class="state-box" id="idleState">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <div class="state-title">准备就绪</div>
+      <div class="state-sub">在 Helix 搜索框输入关键词<br/>或直接在上方手动搜索</div>
+    </div>
+  </div>
+
+  <!-- 分页 -->
+  <div id="pagination"></div>
+
+</div>
+
+<!-- 模态框 -->
+<div id="modal">
+  <div class="modal-content">
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script src="sidepanel.js"></script>
+</body>
+</html>
